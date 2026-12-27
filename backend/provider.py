@@ -21,11 +21,14 @@ class Provider(Protocol):
 
 
 class OpenAI:
-    def __init__(self, key, transport=None):
+    def __init__(self, key, transport=None, timeout=6):
         self.key = key
         self.transport = transport
+        self.timeout = timeout
+        self.error = None
 
     def classify(self, lang, flags):
+        self.error = None
         if lang not in LANGS or not all(f in PATTERNS for f in flags):
             raise ValueError("unapproved features")
         model = "gpt-4.1-mini"
@@ -41,7 +44,7 @@ class OpenAI:
         usage = dict(model=model, tokens_in=None, tokens_out=None, usd=None)
         result = None
         try:
-            with httpx.Client(timeout=6, transport=self.transport, trust_env=False) as client:
+            with httpx.Client(timeout=self.timeout, transport=self.transport, trust_env=False) as client:
                 response = client.post("https://api.openai.com/v1/chat/completions", json=data,
                                        headers={"Authorization": "Bearer " + self.key})
                 response.raise_for_status()
@@ -52,7 +55,13 @@ class OpenAI:
                         o * float(os.getenv("OUTPUT_USD_M", "1.60"))) / 1e6
                 usage.update(tokens_in=i, tokens_out=o, usd=cost)
                 result = Intent.model_validate_json(raw["choices"][0]["message"]["content"])
-        except (httpx.HTTPError, ValueError, TypeError, KeyError, IndexError):
-            pass
+        except httpx.TimeoutException:
+            self.error = "timeout"
+        except httpx.HTTPStatusError as exc:
+            self.error = "http_" + str(exc.response.status_code)
+        except httpx.HTTPError:
+            self.error = "network"
+        except (ValueError, TypeError, KeyError, IndexError):
+            self.error = "invalid_output"
         usage.update(ms=round(1000 * (time.monotonic() - started)), valid=result is not None)
         return result, usage

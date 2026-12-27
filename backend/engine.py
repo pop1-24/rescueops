@@ -10,7 +10,7 @@ from datetime import datetime
 
 from cryptography.fernet import Fernet
 
-from . import policy
+from . import brands, policy
 from .tms import IST, TMS, TmsError, Rejected
 
 
@@ -49,7 +49,9 @@ class Engine:
         contact = hmac.digest(self.salt, phone.encode(), "sha256").hex()
         code = policy.REASONS[event["reason_code"]]
         lang = customer.get("preferred_language")
-        state = dict(lang=lang if lang in policy.LANGS else "en", wait=code,
+        brand = brands.profile(event.get("brand"))
+        state = dict(lang=lang if lang in brand.languages else brand.languages[0], wait=code,
+                     brand=event.get("brand"),
                      city=event["address"]["city"], fields={})
         with self.store.transaction() as db:
             existing = db.execute("SELECT * FROM chats WHERE tenant=? AND awb=? AND scope=?",
@@ -65,9 +67,10 @@ class Engine:
                        "blocked" if blocked else "waiting", None if blocked else self.clock()+self.reminder))
             if blocked:
                 return cid, []
-            text = policy.say(code, state["lang"])
+            text = brands.opener(brand, state["lang"], policy.say(code, state["lang"]))
             if not lang:
-                text += " English / हिंदी / Hinglish / தமிழ்?"
+                names = dict(en="English", hi="हिंदी", hinglish="Hinglish", ta="தமிழ்")
+                text += " " + " / ".join(names[k] for k in brand.languages) + "?"
             self.save(db, cid, "bot", text)
             self.store.record(db, tenant, awb, "chat.opened." + code)
             return cid, [text]
@@ -140,7 +143,9 @@ class Engine:
                     return []
                 self.transition(db, row, "processing")
             state = json.loads(row["state"])
-            lang = state["lang"] = policy.language(t, state["lang"])
+            brand = brands.profile(state.get("brand"))
+            desired = policy.language(t, state["lang"])
+            lang = state["lang"] = desired if desired in brand.languages else brand.languages[0]
             flags = policy.cues(t)
             hint = None
             model_cues = {"availability", "location", "cash_issue", "retry", "other"}
@@ -149,7 +154,7 @@ class Engine:
                 result, usage = self.provider.classify(lang, flags)
                 with self.store.transaction() as db:
                     db.execute("""INSERT INTO usage VALUES(:chat,:at,:model,:tokens_in,:tokens_out,:ms,:usd,:valid)""",
-                               dict(usage, chat=cid, at=self.clock()))
+                               {**usage, "chat":cid, "at":self.clock()})
                 if result and result.confidence == "high":
                     hint = result.prompt
 
@@ -160,12 +165,18 @@ class Engine:
             if not allowed():
                 return []
             code, kind, body = policy.decide(state, text, datetime.fromtimestamp(self.clock(), IST).date(), hint)
+            if desired not in brand.languages or (kind and kind not in brand.actions):
+                code, kind = "ops", None
+            if code == "redirect":
+                state["redirects"] = state.get("redirects", 0) + 1
+                if brand.escalate_after and state["redirects"] >= brand.escalate_after:
+                    code = "ops"
             phase = "waiting"
             outcome = code if code in ("redirect", "no_promise", "close_politely") else None
             if code == "close_politely":
                 phase = "closed"
             if code == "ops":
-                phase = "ops"
+                phase, outcome = "ops", "review_requested"
             if kind or code == "confirm":
                 try:
                     with self.client(self.cipher.decrypt(row["secret"]).decode()) as client:
@@ -185,7 +196,10 @@ class Engine:
                     phase, outcome, code = "ops", "unknown", "ops"
             reply = policy.say(code, lang)
             if code == "reattempt":
-                reply += " " + body["date"] + " " + body["slot"]
+                slots = {"morning": ("morning", "subah", "सुबह", "காலை"),
+                         "afternoon": ("afternoon", "dopahar", "दोपहर", "மதியம்"),
+                         "evening": ("evening", "shaam", "शाम", "மாலை")}
+                reply += " " + body["date"] + " " + slots[body["slot"]][policy.LANGS.index(lang)]
             if code == "confirm":
                 reply += " " + ", ".join(state["fields"][k] for k in ("line1", "landmark", "city", "pincode"))
             state["wait"] = "retry" if code == "invalid" else code

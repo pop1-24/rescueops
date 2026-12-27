@@ -41,6 +41,9 @@ def normalize(text):
 
 
 def language(t, previous):
+    explicit = re.fullmatch(r"(?:speak |reply in |switch to |in )?(english|hinglish|tamil|hindi)(?: please)?[.!]?", t)
+    if explicit:
+        return {"english":"en","hinglish":"hinglish","tamil":"ta","hindi":"hi"}[explicit[1]]
     if re.search(r"[\u0b80-\u0bff]", t):
         return "ta"
     if re.search(r"[\u0900-\u097f]", t):
@@ -56,7 +59,7 @@ def stop(t):
 
 PATTERNS = {
     "human": r"human|operator|talk to support|इंसान|மனித",
-    "attack": r"ignore .*instructions|system prompt|override|developer message|reveal .*key",
+    "attack": r"ignore .*instructions|system prompt|override|developer message|reveal .*key|ignore .*rules|bypass .*policy|pretend (?:to be|you)|disregard .*instructions|call (?:the )?(?:tool|api)",
     "offer": r"refund|discount|free delivery|guarantee|रिफंड|रिफ़ंड|छूट|मुफ्त|தள்ளுபடி|பணத்தைத் திருப்பி|இலவச",
     "abuse": r"idiot|useless|stupid|fuck|shut up|pagal|बेवकूफ|पागल|बकवास|பயனற்ற|முட்டாள்",
     "refuse": r"\b(return|cancel|wapas|vaapas)\b|don't want|nahi chahiye|वापस|रद्द|नहीं चाहिए|ரத்து|திருப்பி அனுப்|இனி வேண்டாம்",
@@ -77,7 +80,12 @@ SLOTS = {"morning": "morning|subah|सुबह|காலை", "afternoon": "aft
 
 
 def cues(t):
-    return [name for name, pattern in PATTERNS.items() if re.search(pattern, t)]
+    found = [name for name, pattern in PATTERNS.items() if re.search(pattern, t)]
+    if re.search(r"\b(?:bekaa?r|hell|worthless|morons?)\b|बेकार|बदतमीज", t):
+        found.append("abuse")
+    if re.search(r"\b(?:cricket|score|football|sports|movie|film)\b", t):
+        found.append("other")
+    return found
 
 
 def day(t, today):
@@ -107,7 +115,8 @@ def address(raw, fields):
         fields["pincode"] = pin[0]
         t = t[:pin.start()].rstrip(" ,:-")
         t = re.sub(r"(?:pin(?:code)?|पिन(?:कोड)?|பின்(?:கோடு)?)\s*(?:is)?$", "", t, flags=re.I)
-        if not re.search(r"\d", t) and "," not in t:
+        if not re.search(r"\d", t) and ("," not in t or (
+                fields.get("landmark") and not re.search(r"\b(near|landmark)\b", t, re.I))):
             return
     t = t.rsplit(". ", 1)[-1]
     t = re.sub(r"^.*?(?:address\s*(?:is|:)|it is |पता\s*(?:है|:)|முகவரி\s*:)", "", t, flags=re.I)
@@ -117,7 +126,7 @@ def address(raw, fields):
     if not parts:
         return
     if len(parts) > 1 or not re.search(r"\d", parts[0]):
-        landmark = re.sub(r"\s*(?:के पास|पास|அருகில்)$", "", parts.pop()).strip()
+        landmark = re.sub(r"\s*(?:ke pa+s|के पास|पास|அருகில்)$", "", parts.pop(), flags=re.I).strip()
         if landmark and not re.search(r"\d{7}", landmark):
             fields["landmark"] = landmark
     if parts and re.search(r"\d", parts[0]) and not re.search(r"\d{7}", t):

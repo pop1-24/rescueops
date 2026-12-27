@@ -86,3 +86,12 @@ Prepare walkthrough on a wrong reschedule. Explain impact, pause conflicting act
 - [ ] GitHub CLI login needed before verifying private repository and pushing. No deployment performed.
 - [ ] Remaining release tasks include funded inference verification, broader replay, security review, deployment and public submission approval. No verified delivery or savings data yet.
 
+
+## Phase 4 checkpoint
+
+- [x] Verified pop1-24, private repository creation and initial remote checkpoint bd87cb7.
+- [x] [Requirements checklist](docs/requirements.md), replay harness and [aggregate results](docs/evaluation.md). Local baseline 266/300 strict, final 296/300. All cases retained. Four STOP policy conflicts remain.
+- [x] Configured all ten pilot brands with override support, protected opt-out, explicit language switches, native slot names, colloquial intent and landmark handling.
+- [x] 76 passing backend tests, successful production build, Chrome browser workflow and independent sandbox read-backs.
+- [ ] Funded provider replay, measured inference cost, deployment and public repository review remain open. Voice deferred by request.
+

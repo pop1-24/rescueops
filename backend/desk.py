@@ -137,7 +137,12 @@ def detail(awb: str, request: Request):
                   WHERE tenant=? AND awb=? ORDER BY rowid""", (tenant, awb))]
         timeline = [dict(t) for t in db.execute("""SELECT event,at,source_at FROM timeline
                     WHERE tenant=? AND awb=? ORDER BY at,id""", (tenant, awb))]
-    timeline.sort(key=lambda t: datetime.fromisoformat(t["source_at"]).timestamp() if t["source_at"] else t["at"])
+    def event_time(item):
+        try:
+            return datetime.fromisoformat(item["source_at"]).timestamp()
+        except (TypeError, ValueError, OverflowError, OSError):
+            return item["at"]
+    timeline.sort(key=event_time)
     return dict(awb=awb, brand=event["brand"], reason=event["reason_code"], attempt=event["attempt_no"],
                 attempted=event["attempted_at"], lang=state.get("lang"), city=event["address"]["city"],
                 status=row["phase"] or "new", outcome=row["outcome"], messages=messages, writes=writes,

@@ -80,3 +80,43 @@ Operator APIs are under /api/desk. Lists show the latest NDR per AWB. The total 
 
 Only confirmed TMS interventions count as resolutions. Pending prepaid mode does not mean payment received. The model cost shown excludes missing usage and non-model costs. The report hides per-resolution cost if usage is incomplete.
 
+
+## Phase 4 verification and replay
+
+See [requirements traceability](docs/requirements.md) and [measured pilot results](docs/evaluation.md). The FastAPI process hosts the React build, authenticated operator API and separate evaluator adapter. Both paths use Engine, the local policy and a restricted OpenAI clarification provider. The durable SQLite ledger coordinates polling, suppression, timers, per-key limits and write recovery. The model cannot invoke TMS tools.
+
+On 27 December 2026 the backend suite passed 76 tests with one Starlette deprecation warning. The TypeScript and Vite build passed. Chrome verified all five views, search, filters, pagination, empty/loading/failure states, manual takeover, STOP and a sandbox booking. The 300-case offline development replay reached 296 strict matches. OpenAI rejected the smoke call for exhausted credits. No live model accuracy or measured cost is claimed.
+
+### Reproduce from the project root
+
+Keep pilot_pack/sample_conversations.jsonl local. Install requirements as above. The default mode uses no network. No raw messages or per-customer results go into aggregate reports. Each invocation overwrites reports/replay-COUNT-DATE.json and .md for that limit and simulated date. Preserve baselines separately when comparing runs.
+
+```powershell
+.\.venv\Scripts\python.exe -m evaluation.replay --limit 10 --workers 1
+.\.venv\Scripts\python.exe -m evaluation.replay --workers 5 --date 2026-12-21
+```
+
+For a funded OpenAI smoke run use the following. Proceed to the second command only after checking provider errors and budget.
+
+```powershell
+.\.venv\Scripts\python.exe -m evaluation.replay --openai --limit 10 --workers 1 --max-calls 3 --timeout 6
+.\.venv\Scripts\python.exe -m evaluation.replay --openai --workers 2 --max-calls 300 --timeout 6
+```
+
+Workers are bounded to 1–8. Timeout is the HTTP provider timeout in seconds. The call cap applies across workers. Billing, throttling and authentication errors disable subsequent provider calls in that run. Inspect model.calls, errors, skipped and cases_with_valid_response before interpreting results. Overall metrics include local fallbacks and failed cases. Only eligible turns use inference. The fake TMS accepts valid-format PINs. Use the automated tests for unserved PINs, Sunday, invalid dates, IST rollover and injected failures.
+
+### Brands and deployment
+
+Edit backend/brands.py and restart for brand defaults. A Brand entry specifies display name, neutral/friendly/formal greeting, ordered allowed languages, allowed TMS operation suffixes and optional escalation threshold for repeated redirects. Defaults allow all supported languages and actions. Compliance opt-out always bypasses brand restrictions.
+
+Build with Node 22.12+ and Python 3.11. Use a single persistent service behind HTTPS. Build the frontend before starting the service and include frontend/dist in its deployment artifact. Use one replica, one Uvicorn worker and an encrypted persistent volume. Set DATABASE_PATH to a file on that volume, for example /var/data/rescueops.sqlite3. Inject SESSION_KEY, OPS_PASSWORD, TMS_API_KEY and the funded OPENAI_API_KEY through the hosting secret manager. Keep access logs disabled and restrict operator access. Enable EVAL_ENABLED only for the authorized evaluation window. Health path is /health.
+
+```sh
+python -m pip install -r requirements.txt
+npm --prefix frontend ci
+npm --prefix frontend run build
+python -m uvicorn backend.main:app --host 0.0.0.0 --port "$PORT" --workers 1 --no-access-log
+```
+
+The single-worker design and shared Basic operator login suit a limited pilot. Add individual operator identities, access auditing, retention rules and production load testing before broader rollout.
+
