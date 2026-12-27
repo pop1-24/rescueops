@@ -1,6 +1,6 @@
-﻿# RescueOps working agreement
+# RescueOps working agreement
 
-- Phase 1 backend foundation and TMS implementation approved. Stop for review before frontend or LLM work. Read docs/discovery.md, DISCOVERY.md, ARCHITECTURE.md and ROADMAP.md first. Use the screenshot-derived evaluator contracts in ARCHITECTURE.md. Preserve exact wire contracts and add fixture-based contract tests. Escalate conflicts explicitly.
+- Phase 2 conversation engine and evaluator approved. Stop for review before frontend work. Keep GitHub private until final security review. Read docs/discovery.md, DISCOVERY.md, ARCHITECTURE.md and ROADMAP.md first. Use the screenshot-derived evaluator contracts in ARCHITECTURE.md. Preserve exact wire contracts and add fixture-based contract tests. Escalate conflicts explicitly.
 - Use FastAPI, SQLite on durable storage with one worker, React, TypeScript, Tailwind and OpenAI first. Keep the deterministic reducer independent of transport, models, clock and TMS. Prioritize mandatory behavior.
 - Never display or commit .env, keys, pilot_pack, raw transcripts, databases, WAL files, traces or private replay reports. Verify ignores and staged paths before committing. Keep generated private files under data/ or reports/. Never put provider or TMS keys in browser variables.
 - Keep gold and evaluation fixtures outside runtime imports, retrieval, prompts and builds. Only the offline scorer may read labels. Use synthetic data for committed tests. Never send raw messages, addresses, phone numbers or free-form customer fields to models. Enforce an outbound allowlist.

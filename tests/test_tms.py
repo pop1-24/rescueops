@@ -190,6 +190,8 @@ def test_write_shapes(factory, kind, body, result):
 
 
 def test_health(tmp_path, monkeypatch):
+    from cryptography.fernet import Fernet
+    monkeypatch.setenv("SESSION_KEY", Fernet.generate_key().decode())
     from fastapi.testclient import TestClient
     from backend.main import app
     monkeypatch.setenv("TMS_API_KEY", "")

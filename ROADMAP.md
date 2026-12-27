@@ -66,3 +66,13 @@ Prepare walkthrough on a wrong reschedule. Explain impact, pause conflicting act
 - [x] Authenticated development sandbox reads and five separate synthetic mutations. Python poll persisted 50 events and page 2 checkpoint. Fake transport and local tests passed 25/25. No live fault injection or complete production-scale sweep.
 - [ ] Next review before conversation engine, evaluator, customer channel, takeover, reporting and deployment. Remaining P0 rows above still apply.
 
+
+## Phase 2 review checkpoint
+
+- [x] Phase 1 baseline passed 25 tests. Git initialized and private-file exclusions verified.
+- [x] Persistent desk and evaluator conversations, encrypted tenant keys, message history, turn processing, reminders, suppression, takeover and dispatch checks. Frontend and physical message delivery pending.
+- [x] Exact evaluator hooks with flag, local multilingual policy, structured clarification adapter, offline synthetic tests. All 62 tests passed with one Starlette deprecation warning.
+- [x] Live synthetic smoke via FastAPI TestClient and development TMS. Seed 201, start 200, turn 200, matching date and slot with REATTEMPT_SCHEDULED. No full sweep. OpenAI returned HTTP 429 credit_balance_exhausted. Local fallback completed the transaction.
+- [ ] Verify funded OpenAI project and browser authentication for pop1-24. Keep repository private until final security review.
+- [ ] Next approval required for chat UI, ops console, metrics, broader language coverage, replay and deployment. No sample accuracy measured.
+

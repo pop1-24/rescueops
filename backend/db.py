@@ -10,7 +10,7 @@ class Store:
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.transaction() as db:
-            if db.execute("PRAGMA user_version").fetchone()[0] > 2:
+            if db.execute("PRAGMA user_version").fetchone()[0] > 3:
                 raise RuntimeError("unsupported database version")
             db.executescript("""
                 PRAGMA journal_mode=WAL;
@@ -25,8 +25,22 @@ class Store:
                     tenant TEXT, id TEXT, awb TEXT, kind TEXT, payload TEXT,
                     idem TEXT UNIQUE NOT NULL, state TEXT, PRIMARY KEY(tenant,id),
                     UNIQUE(tenant,awb,kind,payload));
-                CREATE UNIQUE INDEX IF NOT EXISTS pending ON operations(tenant,awb)
-                    WHERE state IN ('sending','unknown');
+                DROP INDEX IF EXISTS pending;
+                CREATE UNIQUE INDEX pending ON operations(tenant,awb)
+                    WHERE state IN ('sending','unknown') AND kind!='opt-out';
+                CREATE TABLE IF NOT EXISTS chats(
+                    id TEXT PRIMARY KEY, tenant TEXT, awb TEXT, contact TEXT, scope TEXT,
+                    secret BLOB, state TEXT, phase TEXT, outcome TEXT, due REAL, reminded INTEGER DEFAULT 0,
+                    UNIQUE(tenant,awb,scope));
+                CREATE TABLE IF NOT EXISTS messages(
+                    id INTEGER PRIMARY KEY, chat TEXT REFERENCES chats(id), at REAL,
+                    role TEXT, text TEXT, external_id TEXT, UNIQUE(chat,external_id));
+                CREATE TABLE IF NOT EXISTS suppression(
+                    tenant TEXT, contact TEXT, chat TEXT, synced INTEGER DEFAULT 0,
+                    PRIMARY KEY(tenant,contact));
+                CREATE TABLE IF NOT EXISTS usage(
+                    chat TEXT, at REAL, model TEXT, tokens_in INTEGER, tokens_out INTEGER,
+                    ms INTEGER, usd REAL, valid INTEGER);
                 CREATE UNIQUE INDEX IF NOT EXISTS booking ON operations(tenant,awb) WHERE kind='reattempt' AND state!='rejected';
                 CREATE TABLE IF NOT EXISTS requests(tenant TEXT, at REAL);
                 CREATE TABLE IF NOT EXISTS sync(
@@ -34,7 +48,7 @@ class Store:
             """)
             if db.execute("PRAGMA user_version").fetchone()[0] < 2:
                 db.execute("ALTER TABLE timeline ADD COLUMN source_at TEXT")
-                db.execute("PRAGMA user_version=2")
+            db.execute("PRAGMA user_version=3")
 
     @contextmanager
     def transaction(self):

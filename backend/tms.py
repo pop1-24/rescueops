@@ -112,12 +112,15 @@ class TMS:
             validate_id(row.get("awb"))
         return rows, nxt
 
-    def poll(self, stopped=lambda: False):
+    def poll(self, stopped=lambda: False, on_event=None):
         with self.store.transaction() as db:
             cursor = db.execute("SELECT page FROM sync WHERE tenant=?", (self.tenant,)).fetchone()
         number = cursor[0] if cursor else 1
         while number and not stopped():
             rows, number = self.page(number)
+            if on_event:
+                for row in rows:
+                    on_event(row)
             self.store.ingest(self.tenant, rows, number)
 
     def shipment(self, awb):
@@ -199,7 +202,7 @@ class TMS:
                 break
             self.reconcile(op)
 
-    def resolve(self, operation_id, awb, kind, body):
+    def resolve(self, operation_id, awb, kind, body, allowed=lambda: True):
         """Internal API. Caller supplies a stable intent ID and confirmed fields."""
         validate_id(awb)
         validate_id(operation_id)
@@ -225,11 +228,13 @@ class TMS:
                 raise Rejected("booking already exists")
             return self.reconcile(op) if op["state"] in ("sending", "unknown") else op["state"]
 
-        guard = None
-        if kind == "reattempt":
-            self._check_date(body)
-            def guard():
+        def guard():
+            if not allowed():
+                raise Rejected("policy changed")
+            if kind == "reattempt":
                 self._check_date(body)
+
+        guard()
         if kind == "address" and not self.serviceable(body["pincode"]):
             raise Rejected("invalid or unserved pincode")
         if kind == "payment-mode" and body["mode"] != "prepaid":
