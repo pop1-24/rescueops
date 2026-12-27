@@ -14,7 +14,7 @@ from fastapi.responses import JSONResponse
 from .db import Store
 from .tms import TMS, TmsError
 from .engine import Engine
-from .provider import OpenAI
+from .provider import configured
 from . import desk
 from fastapi.staticfiles import StaticFiles
 
@@ -54,7 +54,7 @@ async def lifespan(app):
     secret = os.getenv("SESSION_KEY")
     if not secret:
         raise RuntimeError("Configure SESSION_KEY before startup")
-    provider = OpenAI(os.environ["OPENAI_API_KEY"]) if os.getenv("OPENAI_API_KEY") else None
+    provider = configured()
     engine = app.state.engine = Engine(store, secret, provider,
         reminder=max(1, int(os.getenv("REMINDER_SECONDS", "1800"))),
         escalation=max(1, int(os.getenv("ESCALATION_SECONDS", "1800"))))
