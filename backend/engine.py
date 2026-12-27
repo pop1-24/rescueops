@@ -109,7 +109,9 @@ class Engine:
                               (row["tenant"], row["contact"], cid)).rowcount:
                 return []
             self.save(db, cid, "customer", text)
-            db.execute("""UPDATE chats SET phase='blocked', outcome='opt_out',due=NULL
+            db.execute("""UPDATE chats SET phase='blocked',
+                          outcome=CASE WHEN outcome IN ('reattempt','prepaid','address_update','rto')
+                              THEN outcome ELSE 'opt_out' END,due=NULL
                           WHERE tenant=? AND contact=?""", (row["tenant"], row["contact"]))
             self.store.record(db, row["tenant"], row["awb"], "chat.opt_out")
             replies = []
@@ -134,6 +136,7 @@ class Engine:
                     return []
                 self.save(db, cid, "customer", text, external)
                 if row["phase"] in ("ops", "closed"):
+                    self.store.record(db, row["tenant"], row["awb"], "chat.customer.received")
                     return []
                 self.transition(db, row, "processing")
             state = json.loads(row["state"])

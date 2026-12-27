@@ -43,6 +43,9 @@ class Store:
                     ms INTEGER, usd REAL, valid INTEGER);
                 CREATE UNIQUE INDEX IF NOT EXISTS booking ON operations(tenant,awb) WHERE kind='reattempt' AND state!='rejected';
                 CREATE TABLE IF NOT EXISTS requests(tenant TEXT, at REAL);
+                CREATE INDEX IF NOT EXISTS by_shipment ON timeline(tenant,awb,at);
+                CREATE INDEX IF NOT EXISTS by_chat ON messages(chat,id);
+                CREATE INDEX IF NOT EXISTS by_awb ON events(tenant,awb);
                 CREATE TABLE IF NOT EXISTS sync(
                     tenant TEXT PRIMARY KEY, page INTEGER DEFAULT 1, cooldown REAL DEFAULT 0);
             """)

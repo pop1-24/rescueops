@@ -275,3 +275,13 @@ def test_negation(f, text):
     f.send(text)
     assert not f.posts
 
+
+def test_contact_stop_preserves_prior_resolution(f):
+    f.start()
+    f.send("tomorrow morning")
+    other, _ = f.engine.start("synthetic", "b")
+    f.engine.message(other, "STOP")
+    assert f.row()["phase"] == "blocked"
+    assert f.row()["outcome"] == "reattempt"
+    assert not f.send("hello")
+

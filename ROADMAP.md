@@ -76,3 +76,13 @@ Prepare walkthrough on a wrong reschedule. Explain impact, pause conflicting act
 - [ ] Verify funded OpenAI project and browser authentication for pop1-24. Keep repository private until final security review.
 - [ ] Next approval required for chat UI, ops console, metrics, broader language coverage, replay and deployment. No sample accuracy measured.
 
+
+## Phase 3 checkpoint
+
+- [x] React, TypeScript, Vite and Tailwind console with Dashboard, Shipments, Inbox, Customer chat and Reports. Authenticated tenant-scoped FastAPI desk APIs and single-origin static serving.
+- [x] Human takeover and operator sends use persisted conversations. Simulator actions use the same engine and real development TMS. Suppression preserves verified prior outcomes for other shipments on the same contact.
+- [x] 66 backend tests passed with one existing Starlette warning. TypeScript and production build passed. Headless Chrome verified navigation, pagination, filters, search, chat, manual takeover, bot silence, STOP, mobile width, empty, loading and injected failure states. Final booking and opt-out independently verified against TMS. Browser test used local policy without OpenAI.
+- [x] Checked build output against configured credentials. Development assets and private data excluded from Git.
+- [ ] GitHub CLI login needed before verifying private repository and pushing. No deployment performed.
+- [ ] Remaining release tasks include funded inference verification, broader replay, security review, deployment and public submission approval. No verified delivery or savings data yet.
+

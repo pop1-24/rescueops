@@ -1,3 +1,4 @@
+import hashlib
 import logging
 import os
 from contextlib import asynccontextmanager
@@ -14,6 +15,8 @@ from .db import Store
 from .tms import TMS, TmsError
 from .engine import Engine
 from .provider import OpenAI
+from . import desk
+from fastapi.staticfiles import StaticFiles
 
 ROOT = Path(__file__).resolve().parents[1]
 load_dotenv(ROOT / ".env", interpolate=False)
@@ -45,6 +48,7 @@ async def lifespan(app):
     store = Store(ROOT / os.getenv("DATABASE_PATH", "data/rescueops.sqlite3"))
     app.state.store = store
     key = os.getenv("TMS_API_KEY")
+    app.state.tenant = hashlib.sha256(key.encode()).hexdigest() if key else None
     stop = Event()
     worker = None
     secret = os.getenv("SESSION_KEY")
@@ -64,7 +68,7 @@ async def lifespan(app):
 
     timer = Thread(target=timers, daemon=True)
     timer.start()
-    if key:
+    if key and os.getenv("POLL_ENABLED", "true").lower() == "true":
         interval = max(5, int(os.getenv("POLL_SECONDS", "60")))
         worker = Thread(target=poll_loop, args=(store, key, interval, stop, engine), daemon=True)
         worker.start()
@@ -79,6 +83,7 @@ async def lifespan(app):
 
 
 app = FastAPI(title="RescueOps", lifespan=lifespan)
+app.include_router(desk.router)
 
 
 class Start(BaseModel):
@@ -132,3 +137,7 @@ def health():
         return JSONResponse({"status": "unavailable"}, status_code=503)
     worker = app.state.worker
     return {"status": "ok", "poller": bool(worker and worker.is_alive())}
+
+
+if (ROOT / "frontend/dist/index.html").is_file():
+    app.mount("/", StaticFiles(directory=ROOT / "frontend/dist", html=True), name="ui")

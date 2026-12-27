@@ -1,4 +1,4 @@
-# RescueOps Â· Phase 2
+# RescueOps
 
 Python 3.11, PowerShell from the repository root. Use a private working directory. For a new checkout copy .env.example to .env only if missing and configure TMS_API_KEY from a dedicated sandbox tenant. Set SESSION_KEY as described below before starting Uvicorn. Never share the key, checkout data or database.
 
@@ -15,7 +15,7 @@ Mount a private persistent directory at data/ or set DATABASE_PATH to an absolut
 
 The internal TMS.resolve method accepts an operation ID, AWB, documented action suffix and validated body. The policy layer collects customer consent before calling it. A confirmed result means matching TMS state. Unknown writes are rechecked without resending. Conflicting bookings require manual review. The evaluator uses the same resolution client and policy as desk conversations.
 
-## Phase 2 configuration
+## Backend configuration
 
 For a new installation only, generate SESSION_KEY once after dependency installation. The following PowerShell command appends a key if absent without displaying it.
 
@@ -41,4 +41,42 @@ Desk polling stores one opener per shipment. Engine.message, Engine.takeover and
 OpenAI gpt-4.1-mini selects clarification prompts from local language and cue enums. Deterministic rules handle consent, address parsing, dates, TMS actions and customer copy. Set OPENAI_API_KEY to enable the provider. Missing credits or invalid output trigger local fallback. The usage table records observed tokens, elapsed milliseconds and estimated USD using configurable INPUT_USD_M and OUTPUT_USD_M assumptions per million tokens. Verify prices before financial reporting. Missing usage remains null.
 
 Interrupted turns move to operations on startup. The client reconciles unknown writes on reads without automatic resubmission. Unresolved outcomes need operator review. Caller-supplied message IDs are supported internally. The evaluator provides no message ID, so repeated text alone is not treated as a unique delivery receipt. Action duplication is constrained independently.
+
+
+## Operations console
+
+Use Node 22.12+ or 24. After configuring .env, run `.\start.ps1` from the repository root to build and serve the UI and API at http://127.0.0.1:8000. Sign in at the browser prompt as **ops** using OPS_PASSWORD. This is a shared development login. Use HTTPS outside localhost and close the browser session to clear cached Basic credentials. Keep the app on trusted networks.
+
+For separate development servers run these PowerShell commands from the repository root in terminal one.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python.exe -m uvicorn backend.main:app --host 127.0.0.1 --workers 1 --no-access-log
+```
+
+In terminal two run the following and visit http://127.0.0.1:5173.
+
+```powershell
+npm.cmd --prefix frontend ci
+npm.cmd --prefix frontend run dev
+```
+
+Vite proxies /api to port 8000. For a single origin, run `npm.cmd --prefix frontend run build` before starting FastAPI. Restart FastAPI after the first build.
+
+| Environment variable | Purpose |
+|---|---|
+| OPS_PASSWORD | Required strong ASCII operator password. Never set a VITE_ secret |
+| TMS_API_KEY | Dedicated development tenant for operator pages, polling and simulator writes |
+| SESSION_KEY | Required stable Fernet key |
+| DATABASE_PATH | Persistent SQLite path, default data/rescueops.sqlite3 |
+| POLL_ENABLED / POLL_SECONDS | Polling on by default, 60 seconds between sweeps. Set false for isolated checks |
+| EVAL_ENABLED | False outside authorized evaluation. Set true explicitly on the evaluation deployment |
+| REMINDER_SECONDS / ESCALATION_SECONDS | Unanswered conversation delays, 1800 each by default |
+| OPENAI_API_KEY | Optional structured classifier. Missing key uses local rules |
+| INPUT_USD_M / OUTPUT_USD_M | Estimated model prices per million tokens |
+| GEMINI_API_KEY | Unused |
+
+Operator APIs are under /api/desk. Lists show the latest NDR per AWB. The total event count includes repeat NDRs. Tables refresh every ten seconds. Open a shipment in Customer chat to send real sandbox messages, then switch to Inbox for takeover. The simulator and operator share a transcript. STOP permanently suppresses further contact. Do not enter real personal details in the simulator. Free-text redaction is heuristic. Never use the simulator on live customer data.
+
+Only confirmed TMS interventions count as resolutions. Pending prepaid mode does not mean payment received. The model cost shown excludes missing usage and non-model costs. The report hides per-resolution cost if usage is incomplete.
 
