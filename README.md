@@ -2,7 +2,11 @@
 
 Failed COD deliveries can become costly returns before the desk reaches a customer. RescueOps polls paginated NDRs, starts multilingual chats and records validated changes in the transport system. FastAPI serves React, TypeScript and Tailwind with one SQLite-backed worker.
 
-Hosted URL pending account setup. [Discovery](docs/discovery.md) · [Requirements](docs/requirements.md) · [Demo](docs/demo.md) · [Evaluation](docs/evaluation.md)
+**[Open RescueOps on Railway](https://rescueops-production.up.railway.app/)** · [Health check](https://rescueops-production.up.railway.app/health)
+
+The console requires an operator login. Reviewers can use the same HTTPS base URL for the evaluator endpoints below.
+
+[Discovery](docs/discovery.md) · [Requirements](docs/requirements.md) · [Demo](docs/demo.md) · [Evaluation](docs/evaluation.md)
 
 ## Windows setup
 
